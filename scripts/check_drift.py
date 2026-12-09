@@ -9,6 +9,7 @@ Fetches OpenAPI specs from you.com/docs/openapi/ and compares:
   4. New APIs — specs the SDK doesn't cover yet (except known exceptions)
   5. Request parameters — spec request body properties match SDK method parameters
   6. Response schemas — spec response schema fields match SDK model fields
+  7. Mapped specs — every spec this script maps is still published
 
 Usage:
     python scripts/check_drift.py            # Print warnings, exit 0 (CI, non-blocking)
@@ -65,13 +66,20 @@ KNOWN_RESPONSE_GAPS: dict[tuple[str, str], set[str]] = {}
 # be a breaking change with no behavioral gain. An entry that goes stale — the
 # spec catches up — is reported rather than silently kept.
 KNOWN_SHARED_MODEL_EXTRAS = {
-    # `results.web[].contents` resolves to WebContentsPost, which defines
-    # `highlights`; `results.news[].contents` resolves to the narrower Contents
-    # schema (`html`, `markdown` only). The SDK uses one Contents model for both.
-    # Verified against prod: with `extraction_mode="highlights"` news items carry
-    # no `contents` at all, and with the deprecated `livecrawl="all"` they carry
-    # `html` only — `highlights` never arrives on the news path.
-    ("web-search", "results.news.contents"): {"highlights"},
+    # The API now returns one blended `results.web` list and the spec dropped the
+    # news section. Removing `results.news` from the SDK would break callers that
+    # read it; it is Optional and stays `None` when the section is absent.
+    ("web-search", "results"): {"news"},
+}
+
+# Request parameters an SDK method accepts that the spec no longer documents.
+# Keyed by (spec name, method, path). An entry that goes stale — the spec defines
+# the parameter again — is reported rather than silently kept.
+KNOWN_REQUEST_EXTRAS = {
+    # Deprecated in favor of `extraction` (see MIGRATION.md) but still accepted by
+    # the API (verified against prod: `livecrawl="web"` returns 200). Dropping them
+    # is a breaking change reserved for a major release.
+    ("web-search", "POST", "/v1/search"): {"livecrawl", "livecrawl_formats"},
 }
 
 # Map (method, path) -> SDK method name.
@@ -79,6 +87,7 @@ KNOWN_SHARED_MODEL_EXTRAS = {
 EXPECTED_ENDPOINTS = {
     ("POST", "/v1/search"): "you.search()",
     ("POST", "/v1/contents"): "you.contents()",
+    ("POST", "/v1/extract"): "you.extract()",
     ("POST", "/v1/answer"): "you.answer()",
     ("POST", "/v1/research"): "you.research()",
     ("GET", "/v1/research/{task_id}"): "you.get_research_task()",
@@ -89,7 +98,9 @@ EXPECTED_ENDPOINTS = {
 # Map spec name -> SDK server URL constant.
 EXPECTED_SERVERS = {
     "web-search": ("SEARCH_OP_SERVERS", "https://ydc-index.io"),
-    "contents": ("CONTENTS_OP_SERVERS", "https://ydc-index.io"),
+    # The extract spec also documents POST /v1/contents (CONTENTS_OP_SERVERS),
+    # which shares the host.
+    "extract": ("EXTRACT_OP_SERVERS", "https://ydc-index.io"),
     "answer": ("SERVERS (default)", "https://api.you.com"),
     "research": ("SERVERS (default)", "https://api.you.com"),
     "finance-research": ("SERVERS (default)", "https://api.you.com"),
@@ -122,10 +133,16 @@ SCHEMA_CHECKS = [
         "sdk_response_models": ["SearchResponse"],
     },
     {
-        "spec": "contents",
+        "spec": "extract",
         "endpoint": ("POST", "/v1/contents"),
         "sdk_method": "ContentsShim.__call__",
         "sdk_response_models": ["ContentsResponse"],
+    },
+    {
+        "spec": "extract",
+        "endpoint": ("POST", "/v1/extract"),
+        "sdk_method": "extract",
+        "sdk_response_models": ["ExtractResponse"],
     },
     {
         "spec": "answer",
@@ -402,6 +419,15 @@ def check_request_params(specs: dict[str, dict[str, Any]]) -> list[str]:
         missing_in_sdk = spec_params - sdk_params
         missing_in_spec = sdk_params - spec_params
 
+        known_extra = KNOWN_REQUEST_EXTRAS.get((spec_name, method, path), set())
+        stale_extra = known_extra & spec_params
+        if stale_extra:
+            warnings.append(
+                f"[request] {spec_name} {method} {path}: KNOWN_REQUEST_EXTRAS entry "
+                f"{stale_extra} is stale — the spec now defines it, so remove the entry"
+            )
+        missing_in_spec -= known_extra
+
         if missing_in_sdk:
             warnings.append(
                 f"[request] {spec_name} {method} {path}: spec has params {missing_in_sdk} "
@@ -609,12 +635,27 @@ def check_response_schemas(specs: dict[str, dict[str, Any]]) -> list[str]:
     return warnings
 
 
+def check_mapped_specs_present(specs: dict[str, dict[str, Any]]) -> list[str]:
+    """Report spec names this script maps that the docs index no longer serves.
+
+    The other checks skip a mapped spec that is absent, so a spec that is renamed
+    or folded into another one would otherwise stop being checked without a word.
+    """
+    mapped = set(EXPECTED_SERVERS) | {cast(str, c["spec"]) for c in SCHEMA_CHECKS}
+    return [
+        f"[mapping] {name}: mapped in check_drift.py but no longer published, "
+        f"so its checks are skipped"
+        for name in sorted(mapped - set(specs))
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
 # Every check, in run order. Named so --verbose can report each one individually.
 CHECKS = [
+    ("mapped specs", check_mapped_specs_present),
     ("coverage", check_new_apis),
     ("endpoints", check_endpoints),
     ("servers", check_server_urls),

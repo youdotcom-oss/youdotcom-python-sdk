@@ -51,6 +51,8 @@ class SearchRequestBodyTypedDict(TypedDict):
     """
     boost_domains: NotRequired[List[str]]
     r"""A list of domains to boost in search ranking. Matching results from these domains receive a relative ranking boost, but results are not limited to these domains. Supports up to 500 domains. Can be combined with `exclude_domains`, but cannot be combined with `include_domains` (returns `422`)."""
+    strict_operators: NotRequired[bool]
+    r"""Enforce search operators such as quoted phrases and `site:` exactly. By default, when a query's operators match no pages, the search relaxes them and returns the closest matches. Has no effect with `extraction_mode: "highlights"`, the default on `search()` and `search_async()`; pass `extraction=None` or a `"full_page"` extraction for it to apply."""
     crawl_timeout: NotRequired[int]
     r"""Maximum time in seconds to wait for page content when `extraction.extraction_mode == "full_page"` (or the deprecated `livecrawl`) is enabled. Must be between 1 and 60 seconds. Default is 10 seconds. Stripped from the body when `extraction_mode == "highlights"`."""
     extraction: NotRequired[Optional[ExtractionTypedDict]]
@@ -119,6 +121,9 @@ class SearchRequestBody(BaseModel):
     boost_domains: Optional[List[str]] = None
     r"""A list of domains to boost in search ranking. Matching results from these domains receive a relative ranking boost, but results are not limited to these domains. Supports up to 500 domains. Can be combined with `exclude_domains`, but cannot be combined with `include_domains` (returns `422`)."""
 
+    strict_operators: Optional[bool] = None
+    r"""Enforce search operators such as quoted phrases and `site:` exactly. By default, when a query's operators match no pages, the search relaxes them and returns the closest matches. Has no effect with `extraction_mode: "highlights"`, the default on `search()` and `search_async()`; pass `extraction=None` or a `"full_page"` extraction for it to apply."""
+
     crawl_timeout: Optional[int] = 10
     r"""Maximum time in seconds to wait for page content when `extraction.extraction_mode == "full_page"` (or the deprecated `livecrawl`) is enabled. Must be between 1 and 60 seconds. Default is 10 seconds. Stripped from the body when `extraction_mode == "highlights"`."""
 
@@ -154,6 +159,7 @@ class SearchRequestBody(BaseModel):
                 "include_domains",
                 "exclude_domains",
                 "boost_domains",
+                "strict_operators",
                 "crawl_timeout",
                 "extraction",
             ]

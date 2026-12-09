@@ -40,7 +40,10 @@ def _restore_suppression_tables(cd):
     """Tests mutate the suppression tables; put them back afterwards."""
     gaps = dict(cd.KNOWN_RESPONSE_GAPS)
     extras = dict(cd.KNOWN_SHARED_MODEL_EXTRAS)
+    request_extras = dict(cd.KNOWN_REQUEST_EXTRAS)
     yield
+    cd.KNOWN_REQUEST_EXTRAS.clear()
+    cd.KNOWN_REQUEST_EXTRAS.update(request_extras)
     cd.KNOWN_RESPONSE_GAPS.clear()
     cd.KNOWN_RESPONSE_GAPS.update(gaps)
     cd.KNOWN_SHARED_MODEL_EXTRAS.clear()
@@ -308,7 +311,71 @@ class TestShippedTables:
 
     def test_shared_model_extras_entries_are_current(self, cd):
         """Each entry must still describe a real asymmetry: the SDK model defines
-        the field and the spec schema at that path does not."""
+        the field and the spec schema at that path does not. The old
+        `results.news.contents` entry died with the news schema itself — the
+        spec no longer has any `news` property to recurse into, so nothing on
+        that path can be suppressed or reported stale."""
         assert cd.KNOWN_SHARED_MODEL_EXTRAS == {
-            ("web-search", "results.news.contents"): {"highlights"},
+            ("web-search", "results"): {"news"},
         }
+
+    def test_request_extras_entries_are_current(self, cd):
+        assert cd.KNOWN_REQUEST_EXTRAS == {
+            ("web-search", "POST", "/v1/search"): {"livecrawl", "livecrawl_formats"},
+        }
+
+
+# ---------------------------------------------------------------------------
+# Mapped specs and request extras
+# ---------------------------------------------------------------------------
+
+
+class TestMissingMappedSpecs:
+    def test_mapped_spec_absent_from_the_index_is_reported(self, cd):
+        specs = {name: {} for name in cd.EXPECTED_SERVERS if name != "extract"}
+        w = cd.check_mapped_specs_present(specs)
+        assert any("extract" in x for x in w), w
+
+    def test_all_mapped_specs_present_is_clean(self, cd):
+        specs = {name: {} for name in cd.EXPECTED_SERVERS}
+        specs.update({c["spec"]: {} for c in cd.SCHEMA_CHECKS})
+        assert cd.check_mapped_specs_present(specs) == []
+
+
+def _search_spec(props: dict) -> dict:
+    return {
+        "web-search": {
+            "paths": {
+                "/v1/search": {
+                    "post": {
+                        "requestBody": {
+                            "content": {"application/json": {"schema": _obj(props)}}
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+class TestKnownRequestExtras:
+    """`KNOWN_REQUEST_EXTRAS` excuses an SDK parameter the spec no longer defines."""
+
+    def _sdk_params(self, cd):
+        return cd._get_sdk_method_params("SearchShim.__call__")
+
+    def test_suppresses_a_known_extra(self, cd):
+        props = {p: {} for p in self._sdk_params(cd) - {"livecrawl", "livecrawl_formats"}}
+        w = cd.check_request_params(_search_spec(props))
+        assert not any("livecrawl" in x for x in w), w
+
+    def test_unsuppressed_extra_is_still_reported(self, cd):
+        cd.KNOWN_REQUEST_EXTRAS.clear()
+        props = {p: {} for p in self._sdk_params(cd) - {"livecrawl"}}
+        w = cd.check_request_params(_search_spec(props))
+        assert any("livecrawl" in x and "which spec doesn't define" in x for x in w), w
+
+    def test_stale_once_the_spec_defines_it(self, cd):
+        props = {p: {} for p in self._sdk_params(cd)}
+        w = cd.check_request_params(_search_spec(props))
+        assert any("KNOWN_REQUEST_EXTRAS" in x and "is stale" in x for x in w), w

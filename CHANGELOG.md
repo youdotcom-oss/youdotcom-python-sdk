@@ -5,6 +5,35 @@ All notable changes to the You.com Python SDK will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0] - 2026-12-09
+
+Minor release. Adds `strict_operators` to search. Purely additive; no breaking
+changes.
+
+### Added
+
+- **`strict_operators`** on `search()` and `search_async()` (and the deprecated
+  `search.unified()` / `unified_async()` shims) — `True` enforces search
+  operators such as quoted phrases and `site:` exactly. By default, when a
+  query's operators match no pages, the search relaxes them and returns the
+  closest matches. Omitted unless you set it, so the API default (`False`)
+  applies. It has no effect with highlights extraction, the default on
+  `search()`; pass `extraction=None` or a `"full_page"` extraction for it to
+  apply.
+
+### Changed
+
+- **`scripts/check_drift.py` checks the Extract API** — `POST /v1/contents`
+  moved into the published `extract` spec, and the checks still keyed on the
+  old `contents` spec were skipped without a warning. Both `/v1/contents` and
+  `/v1/extract` are now checked against the `extract` spec, and a new check
+  reports any mapped spec that is no longer published.
+- **`scripts/check_drift.py` documents two intentional divergences** — the
+  deprecated `livecrawl` / `livecrawl_formats` parameters (still accepted by
+  the API) and the `results.news` section (no longer in the spec) are kept for
+  compatibility. A new `KNOWN_REQUEST_EXTRAS` table excuses the parameters and
+  reports an entry as stale once the spec defines it again.
+
 ## [3.7.0] - 2026-11-17
 
 Minor release. Adds the Extract API. Purely additive; no breaking changes.

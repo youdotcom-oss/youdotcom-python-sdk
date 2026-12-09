@@ -53,6 +53,7 @@ pytest tests/ -v
 
 - `test_client.py` - Helper utilities for creating test HTTP clients
 - `test_search.py` - Tests for the Search API (`/v1/search`)
+- `test_search_defaults.py` - Tests for the flipped defaults on `you.search` (default `knowledge` + highlights `extraction` injection, `None` opt-outs, `livecrawl` suppression)
 - `test_extraction.py` - Tests for the `extraction` parameter on `you.search` (model contract, strict validation, wire contract, conflicts, plus-value rule, async)
 - `test_knowledge.py` - Tests for the `knowledge` parameter and the knowledge result models on `you.search`
 - `test_page_age.py` - Tolerance of non-ISO `page_age` values on search and news results
@@ -70,7 +71,7 @@ pytest tests/ -v
 - `test_redaction.py` - Tests for debug-log header redaction
 - `test_client_lifecycle.py` - Tests for client teardown in `You.__exit__` / `You.__aexit__`
 - `test_root_init.py` - Tests for the `youdotcom` package root module
-- `test_check_drift.py` - Regression tests for `scripts/check_drift.py` (response-schema recursion, cycle safety, suppression-table staleness)
+- `test_check_drift.py` - Regression tests for `scripts/check_drift.py` (response-schema recursion, cycle safety, suppression-table staleness, unpublished mapped specs)
 - `test_performance.py` - Performance/instrumentation tests measuring SDK overhead
 - `test_live.py` - Live API tests that run against the real You.com API (requires API key)
 
@@ -79,22 +80,29 @@ pytest tests/ -v
 Tests are organized into logical classes using pytest:
 
 Counts below are collected tests (`pytest --collect-only`), so a parametrized case
-counts once per parameter set. The groups sum to the 514 tests in the CI gate;
+counts once per parameter set. The groups sum to the 526 tests in the CI gate;
 `test_performance.py` and `test_live.py` are excluded from that gate.
 
-**Search API** (10 tests):
+**Search API** (14 tests):
 - Basic search functionality
 - Search with filters (freshness, country, safesearch)
 - Pagination and livecrawl
 - News livecrawl with contents
 - Error handling (unauthorized, forbidden, unprocessable, internal server error)
+- `strict_operators` wire contract on `search` / `search_async`
 
-**Extraction** (38 tests):
+**Search defaults** (15 tests):
+- Default `you.search(query=...)` injects `knowledge: "core"` and a highlights
+  `extraction` on the wire
+- Explicit `None` opts out of either injection; the deprecated `livecrawl`
+  suppresses the injection; explicitly passed values go through unchanged
+
+**Extraction** (44 tests):
 - Model contract and strict validation
 - Wire contract and mutual exclusion with the deprecated `livecrawl`
 - Plus-value rule and async parity
 
-**Knowledge** (21 tests):
+**Knowledge** (22 tests):
 - `Knowledge` enum and plain-string normalization
 - Request wire contract on `search` / `search_async`
 - Response parsing into `KnowledgeResult` / `KnowledgeAttribution`
@@ -125,7 +133,7 @@ counts once per parameter set. The groups sum to the 514 tests in the CI gate;
 - Async answer
 - Error handling (unauthorized, forbidden, payment required, unprocessable, internal server error)
 
-**Research API** (37 tests):
+**Research API** (41 tests):
 - Basic research functionality (standard, deep, exhaustive effort)
 - Background mode (task submission, get_research_task, status polling)
 - Output schema (structured JSON output, content_type object)
@@ -146,7 +154,7 @@ counts once per parameter set. The groups sum to the 514 tests in the CI gate;
 - Round-trip and declared-type contracts
 - End-to-end pin through the real SSE decode path
 
-**Cross-cutting** (186 tests):
+**Cross-cutting** (188 tests):
 - `X-Client-Info` attribution header: grammar, edge cases, construction-time
   validation, wire round-trip, version resolution (91)
 - Plain-string parameter normalization: case folding, `language` three-way
@@ -154,18 +162,19 @@ counts once per parameter set. The groups sum to the 514 tests in the CI gate;
 - Environment variable precedence `YDC_API_KEY` / `YOU_API_KEY_AUTH` (17)
 - Debug-log header redaction (14)
 - Client teardown in `You.__exit__` / `You.__aexit__` (10)
-- Direct methods on `You` (8) and backward-compat sub-SDK shims (6)
+- Direct methods on `You` (8) and backward-compat sub-SDK shims (8)
 - `youdotcom` package root module (5)
 
-**Drift checker** (22 tests):
+**Drift checker** (28 tests):
 - Response-schema recursion, including drift on a sibling branch that reuses a model
 - Cycle safety for self-referential and mutual (`A.b -> B.a -> A`) schemas
 - `KNOWN_RESPONSE_GAPS` and `KNOWN_SHARED_MODEL_EXTRAS` staleness in all three cases
+- `KNOWN_REQUEST_EXTRAS` suppression and staleness; mapped specs that are no longer published
 - `_resolve_schema` and `_nested_model` helpers
 
 **Outside the CI gate**:
 - `test_performance.py` (33 tests) - SDK overhead instrumentation
-- `test_live.py` (50 tests) - runs against the real API, requires an API key
+- `test_live.py` (51 tests) - runs against the real API, requires an API key
 
 ### Running Live Tests
 

@@ -99,7 +99,19 @@ for hit in res.results.web or []:
 `include_domains` restricts results to an allowlist; `exclude_domains` and
 `boost_domains` filter and re-rank. `include_domains` cannot be combined with
 either of the others. The API returns `422` if you try. Search also supports
-[search operators](https://you.com/docs/guides/search-operators).
+[search operators](https://you.com/docs/guides/search-operators). When a
+query's operators match no pages, the search relaxes them and returns the
+closest matches. Pass `strict_operators=True` to enforce them exactly. It has
+no effect with highlights extraction, the default, so pair it with
+`extraction=None` or a `"full_page"` extraction:
+
+```python
+res = you.search(
+    query='"retrieval-augmented generation" site:arxiv.org',
+    extraction=None,
+    strict_operators=True,
+)
+```
 
 #### Page content extraction
 

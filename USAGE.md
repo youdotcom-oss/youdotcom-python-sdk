@@ -150,6 +150,37 @@ do not recognize. Attribution entries are credits rather than citations: each
 names a provider and carries no URL.
 <!-- End SDK Example Usage [knowledge] -->
 
+<!-- Start SDK Example Usage [strict_operators] -->
+```python
+# Enforce quoted phrases and site: exactly instead of relaxing them.
+import os
+from youdotcom import You
+
+
+with You(
+    api_key_auth=os.getenv("YDC_API_KEY"),
+    timeout_ms=60_000,
+) as you:
+
+    res = you.search(
+        query='"retrieval-augmented generation" site:arxiv.org',
+        extraction=None,
+        strict_operators=True,
+    )
+
+    if res.results:
+        for hit in res.results.web or []:
+            print(hit.title, hit.url)
+```
+
+By default, when a query's [search operators](https://you.com/docs/guides/search-operators)
+match no pages, the search relaxes them and returns the closest matches.
+`strict_operators=True` enforces them exactly, so a query with no exact match
+returns no results. It has no effect with highlights extraction, the default
+on `search()`; pass `extraction=None` or a `"full_page"` extraction for it to
+apply.
+<!-- End SDK Example Usage [strict_operators] -->
+
 <!-- Start SDK Example Usage [attribution] -->
 ```python
 # Tag every outbound request with a caller-identity header so the

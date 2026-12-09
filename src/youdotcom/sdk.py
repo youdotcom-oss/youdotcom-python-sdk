@@ -74,6 +74,7 @@ def _build_search_request(
     include_domains: Optional[Iterable[str]],
     exclude_domains: Optional[Iterable[str]],
     boost_domains: Optional[Iterable[str]],
+    strict_operators: Optional[bool],
     crawl_timeout: Optional[int],
 ) -> models.SearchRequestBody:
     r"""Build the ``POST /v1/search`` request body.
@@ -176,6 +177,7 @@ def _build_search_request(
         include_domains=utils.unmarshal(include_domains, Optional[List[str]]),
         exclude_domains=utils.unmarshal(exclude_domains, Optional[List[str]]),
         boost_domains=utils.unmarshal(boost_domains, Optional[List[str]]),
+        strict_operators=strict_operators,
         extraction=extraction,
     )
     # Plus-value rule: extraction_mode == 'highlights' forbids
@@ -1306,6 +1308,7 @@ class You(BaseSDK):
         include_domains: Optional[Iterable[str]] = None,
         exclude_domains: Optional[Iterable[str]] = None,
         boost_domains: Optional[Iterable[str]] = None,
+        strict_operators: Optional[bool] = None,
         crawl_timeout: Optional[int] = 10,
         retries: OptionalNullable[utils.RetryConfig] = UNSET,
         server_url: Optional[str] = None,
@@ -1366,6 +1369,11 @@ class You(BaseSDK):
         :param include_domains: Restrict results to these domains (<= 500).
         :param exclude_domains: Exclude these domains (<= 500).
         :param boost_domains: Boost these domains in ranking (<= 500).
+        :param strict_operators: Enforce search operators such as quoted
+            phrases and ``site:`` exactly instead of relaxing them when they
+            match no pages. Omitted by default (the API default is ``False``).
+            Has no effect with highlights extraction, the default; pass
+            ``extraction=None`` or a ``"full_page"`` extraction for it to apply.
         :param crawl_timeout: Max seconds to wait for livecrawl (1-60, default
             10). Stripped from the request body when ``extraction`` mode is
             ``"highlights"`` (plus-value rule); setting a non-default value
@@ -1400,6 +1408,7 @@ class You(BaseSDK):
             include_domains=include_domains,
             exclude_domains=exclude_domains,
             boost_domains=boost_domains,
+            strict_operators=strict_operators,
             crawl_timeout=crawl_timeout,
         )
 
@@ -1497,6 +1506,7 @@ class You(BaseSDK):
         include_domains: Optional[Iterable[str]] = None,
         exclude_domains: Optional[Iterable[str]] = None,
         boost_domains: Optional[Iterable[str]] = None,
+        strict_operators: Optional[bool] = None,
         crawl_timeout: Optional[int] = 10,
         retries: OptionalNullable[utils.RetryConfig] = UNSET,
         server_url: Optional[str] = None,
@@ -1534,6 +1544,7 @@ class You(BaseSDK):
             include_domains=include_domains,
             exclude_domains=exclude_domains,
             boost_domains=boost_domains,
+            strict_operators=strict_operators,
             crawl_timeout=crawl_timeout,
         )
 

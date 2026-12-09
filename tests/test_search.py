@@ -211,3 +211,57 @@ class TestSearchSuccess:
         assert captured["method"] == "POST"
         assert "/v1/search" in captured["url"]
         sdk_client.close()
+
+
+class TestSearchStrictOperators:
+    """Verify search() sends strict_operators only when the caller sets it."""
+
+    _SEARCH_BODY = json.dumps({"results": {"web": []}})
+
+    def _body(self, **kwargs) -> dict:
+        captured: dict = {}
+
+        def handler(request):
+            captured["body"] = json.loads(request.content)
+            return httpx.Response(
+                200, headers={"content-type": "application/json"}, content=self._SEARCH_BODY
+            )
+
+        sdk_client = httpx.Client(transport=httpx.MockTransport(handler))
+        you = You(server_url="http://mock.local", client=sdk_client, api_key_auth="test")
+        you.search(query='"exact phrase" site:example.com', extraction=None, knowledge=None, **kwargs)
+        sdk_client.close()
+        return captured["body"]
+
+    def test_strict_operators_true_on_the_wire(self):
+        assert self._body(strict_operators=True) == {
+            "query": '"exact phrase" site:example.com',
+            "count": 10,
+            "language": "EN",
+            "crawl_timeout": 10,
+            "strict_operators": True,
+        }
+
+    def test_strict_operators_false_on_the_wire(self):
+        assert self._body(strict_operators=False)["strict_operators"] is False
+
+    def test_strict_operators_omitted_by_default(self):
+        assert "strict_operators" not in self._body()
+
+    @pytest.mark.asyncio
+    async def test_async_strict_operators_on_the_wire(self):
+        captured: dict = {}
+
+        def handler(request):
+            captured["body"] = json.loads(request.content)
+            return httpx.Response(
+                200, headers={"content-type": "application/json"}, content=self._SEARCH_BODY
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as ac:
+            async with You(
+                api_key_auth="test", server_url="http://mock.local", async_client=ac
+            ) as you:
+                await you.search_async(query="q", strict_operators=True)
+
+        assert captured["body"]["strict_operators"] is True

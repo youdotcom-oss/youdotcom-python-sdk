@@ -445,6 +445,34 @@ def search_request_with_boost():
             print(f"  - {result.title or 'Untitled'}: {result.url}")
 
 
+def search_request_with_strict_operators():
+    """
+    Search API: use `strict_operators=True` to enforce search operators such
+    as quoted phrases and `site:` exactly. By default, when the operators
+    match no pages, the search relaxes them and returns the closest matches.
+
+    It has no effect with highlights extraction (the default), so this call
+    turns extraction off.
+    """
+    print("\n🚀 Running Search Request (strict_operators)...\n")
+
+    assert you is not None, "SDK client not initialized"
+
+    results = you.search(
+        query='"retrieval-augmented generation" site:arxiv.org',
+        count=5,
+        extraction=None,
+        strict_operators=True,
+    )
+
+    print("Exact matches:")
+    if results.results and results.results.web:
+        for result in results.results.web[:5]:
+            print(f"  - {result.title or 'Untitled'}: {result.url}")
+    else:
+        print("No page matches the operators exactly")
+
+
 def search_request_with_knowledge():
     """
     Search API: use `knowledge="core"` to add knowledge cards backed by
@@ -551,6 +579,7 @@ FUNCTIONS = [
     {"name": "Search Request (extraction)", "fn": search_request},
     {"name": "Search Request (deprecated livecrawl)", "fn": search_request_livecrawl_legacy},
     {"name": "Search Request (boost_domains)", "fn": search_request_with_boost},
+    {"name": "Search Request (strict_operators)", "fn": search_request_with_strict_operators},
     {"name": "Search Request (knowledge)", "fn": search_request_with_knowledge},
     {"name": "Extract Request", "fn": extract_request},
     {"name": "Content Request", "fn": content_request},

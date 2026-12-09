@@ -106,3 +106,33 @@ class TestContentsShim:
             assert len(res) == 1
         finally:
             await async_client.aclose()
+
+
+class TestSearchShimForwardsStrictOperators:
+    def test_unified_forwards_strict_operators(self):
+        captured: dict = {}
+
+        def handler(req):
+            captured["body"] = json.loads(req.content)
+            return httpx.Response(200, headers={"content-type": "application/json"}, content=_SEARCH_BODY)
+
+        with _you(handler) as you:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", DeprecationWarning)
+                you.search.unified(query="test", strict_operators=True)
+        assert captured["body"]["strict_operators"] is True
+
+    @pytest.mark.asyncio
+    async def test_unified_async_forwards_strict_operators(self):
+        captured: dict = {}
+
+        def handler(req):
+            captured["body"] = json.loads(req.content)
+            return httpx.Response(200, headers={"content-type": "application/json"}, content=_SEARCH_BODY)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as ac:
+            async_you = You(server_url="http://mock.local", async_client=ac, api_key_auth="test")
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", DeprecationWarning)
+                await async_you.search.unified_async(query="test", strict_operators=True)
+        assert captured["body"]["strict_operators"] is True

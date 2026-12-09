@@ -797,6 +797,34 @@ class TestLiveSearchBoostDomains:
             assert res.results is not None
 
 
+@requires_api_key
+class TestLiveSearchStrictOperators:
+    """Live test for Search `strict_operators`.
+
+    A quoted phrase restricted to a site that does not contain it matches no
+    page. Relaxed (the default), the search still returns near matches; strict,
+    it returns none. Extraction is off because highlights ignores the flag.
+    """
+
+    _QUERY = '"zzqqxx unlikely phrase 8812" site:example.com'
+
+    def test_strict_operators_returns_no_relaxed_matches(self, you_client):
+        with you_client as you:
+            relaxed = you.search(query=self._QUERY, count=3, extraction=None, knowledge=None)
+            strict = you.search(
+                query=self._QUERY,
+                count=3,
+                extraction=None,
+                knowledge=None,
+                strict_operators=True,
+            )
+
+        relaxed_seen = [r.url for r in (relaxed.results.web or [])] if relaxed.results else []
+        assert relaxed_seen, "Expected the relaxed search to return near matches"
+        strict_seen = [r.url for r in (strict.results.web or [])] if strict.results else []
+        assert strict_seen == []
+
+
 # ---------------------------------------------------------------------------
 # Background-mode research (new in 2.5.0)
 # ---------------------------------------------------------------------------
