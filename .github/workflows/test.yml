@@ -67,6 +67,73 @@ jobs:
       - name: Run pylint
         run: pylint src/youdotcom/ --disable=all --enable=E --rcfile=/dev/null
 
+  # The declared floor has to install on every Python the classifiers claim, not
+  # just the locked versions. pydantic 2.11 has no cp314 wheels, so the floor is
+  # split by python_version in pyproject.toml; this job proves both halves install
+  # and pass, on the oldest and newest supported interpreter.
+  floor-check:
+    runs-on: ubuntu-latest
+    # Set on the job, not just the sync step: every `uv` command here has to agree
+    # on the resolution mode, or `uv run` re-syncs to the locked versions mid-job.
+    # uv re-resolves (and says so) while the committed lock is highest; the assert
+    # step below fails the job if that ever stops happening.
+    env:
+      UV_RESOLUTION: lowest-direct
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: "3.10"
+            floor-pydantic: "2.11.2"
+          - python-version: "3.14"
+            floor-pydantic: "2.12.0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.22"
+
+      - name: Resolve the declared floor
+        run: uv sync --dev --python ${{ matrix.python-version }}
+
+      # Printing is not proof: assert it, so the job cannot pass while quietly
+      # installing the locked (higher) pydantic.
+      - name: Assert the declared floor is what resolved
+        run: |
+          resolved=$(uv run --python ${{ matrix.python-version }} python -c "import pydantic; print(pydantic.VERSION)")
+          core=$(uv run --python ${{ matrix.python-version }} python -c "import pydantic_core; print(pydantic_core.__version__)")
+          echo "resolved pydantic $resolved (pydantic-core $core)"
+          test "$resolved" = "${{ matrix.floor-pydantic }}"
+
+      - name: Build and start mock server
+        working-directory: tests/mockserver
+        run: |
+          go build -o mockserver .
+          ./mockserver &
+          for i in $(seq 1 10); do
+            if curl -sf http://localhost:18080/_mockserver/health; then
+              echo "mock server ready"
+              exit 0
+            fi
+            echo "waiting for mock server..."
+            sleep 1
+          done
+          echo "::error::mock server failed to start within 10 seconds"
+          exit 1
+
+      - name: Run tests on the floor
+        run: uv run --python ${{ matrix.python-version }} pytest tests/ -q --ignore=tests/test_live.py --ignore=tests/test_performance.py
+
+      - name: Run mypy on the floor
+        run: uv run --python ${{ matrix.python-version }} mypy src/youdotcom/
+
   build-check:
     runs-on: ubuntu-latest
     steps:
