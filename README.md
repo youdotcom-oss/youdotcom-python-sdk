@@ -625,7 +625,7 @@ Pass `--cleanup` to remove the virtualenv afterwards. See
 This SDK is hand-maintained rather than generated, so `scripts/check_drift.py`
 enforces what code generation used to guarantee: it diffs the published OpenAPI
 specs against the SDK surface (endpoints, server URLs, enum values, request
-parameters, response fields) and runs on every PR plus weekly.
+parameters, response fields) and runs on every PR plus twice a day.
 
 ```bash
 python scripts/check_drift.py --verbose

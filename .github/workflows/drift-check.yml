@@ -2,8 +2,9 @@ name: drift-check
 
 on:
   schedule:
-    # Every Monday at 9:00 UTC
-    - cron: "0 9 * * 1"
+    # 05:00 and 16:00 Pacific
+    - cron: "0 5,16 * * *"
+      timezone: "America/Los_Angeles"
   workflow_dispatch:
 
 permissions:
@@ -75,7 +76,7 @@ jobs:
             echo "[Workflow run](${RUN_URL})"
           } > drift-body.md
 
-          # Update the existing issue instead of filing a duplicate every week.
+          # Update the existing issue instead of filing a duplicate on every run.
           EXISTING=$(gh issue list --label drift --state open \
             --json number --jq '.[0].number // empty')
           if [ -n "${EXISTING}" ]; then
