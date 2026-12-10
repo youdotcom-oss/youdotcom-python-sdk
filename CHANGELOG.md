@@ -5,6 +5,26 @@ All notable changes to the You.com Python SDK will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.1] - 2026-12-09
+
+Patch release. No SDK behavior changes; the drift check now covers the Extract
+API and records the divergences the SDK keeps on purpose.
+
+### Changed
+
+- **`scripts/check_drift.py` checks the Extract API** — `POST /v1/contents`
+  moved into the published `extract` spec, and the checks still keyed on the
+  old `contents` spec were skipped without a warning. Both `/v1/contents` and
+  `/v1/extract` are now checked against the `extract` spec, and a new check
+  reports any mapped spec that is no longer published.
+- **`scripts/check_drift.py` documents the intentional divergences** — three
+  suppression tables, each with a written reason and a staleness check that
+  reports the entry once it no longer applies: `KNOWN_REQUEST_EXTRAS` for the
+  deprecated `livecrawl` / `livecrawl_formats` parameters (still accepted by
+  the API), `KNOWN_SHARED_MODEL_EXTRAS` for the `results.news` section (no
+  longer in the spec), and `KNOWN_SDK_EXCLUSIONS` for spec parameters the SDK
+  deliberately does not ship (`strict_operators` on `POST /v1/search`).
+
 ## [3.7.0] - 2026-11-17
 
 Minor release. Adds the Extract API. Purely additive; no breaking changes.
