@@ -73,14 +73,20 @@ jobs:
   # and pass, on the oldest and newest supported interpreter.
   floor-check:
     runs-on: ubuntu-latest
-    # Set on the job, not just the sync step: `uv run` re-syncs by default and
-    # would quietly flip back to the locked (highest) versions mid-job.
+    # Set on the job, not just the sync step: every `uv` command here has to agree
+    # on the resolution mode, or `uv run` re-syncs to the locked versions mid-job.
+    # uv re-resolves (and says so) while the committed lock is highest; the assert
+    # step below fails the job if that ever stops happening.
     env:
       UV_RESOLUTION: lowest-direct
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.14"]
+        include:
+          - python-version: "3.10"
+            floor-pydantic: "2.11.2"
+          - python-version: "3.14"
+            floor-pydantic: "2.12.0"
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -97,8 +103,14 @@ jobs:
       - name: Resolve the declared floor
         run: uv sync --dev --python ${{ matrix.python-version }}
 
-      - name: Report resolved pydantic
-        run: uv run --python ${{ matrix.python-version }} python -c "import pydantic, pydantic_core; print('pydantic', pydantic.VERSION, 'pydantic-core', pydantic_core.__version__)"
+      # Printing is not proof: assert it, so the job cannot pass while quietly
+      # installing the locked (higher) pydantic.
+      - name: Assert the declared floor is what resolved
+        run: |
+          resolved=$(uv run --python ${{ matrix.python-version }} python -c "import pydantic; print(pydantic.VERSION)")
+          core=$(uv run --python ${{ matrix.python-version }} python -c "import pydantic_core; print(pydantic_core.__version__)")
+          echo "resolved pydantic $resolved (pydantic-core $core)"
+          test "$resolved" = "${{ matrix.floor-pydantic }}"
 
       - name: Build and start mock server
         working-directory: tests/mockserver

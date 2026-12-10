@@ -6,7 +6,7 @@ as authoritative.
 
 ## Stack
 
-Python >=3.10, src-layout, uv. Deps: `httpx`, `httpcore`, `pydantic>=2.11`. Go 1.22 mock
+Python >=3.10, src-layout, uv. Deps: `httpx`, `httpcore`, `pydantic>=2.11` (Python <3.14) or `>=2.12` (3.14+). Go 1.22 mock
 server for tests (`tests/mockserver/`, port 18080).
 
 ## Commands
