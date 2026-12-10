@@ -5,6 +5,28 @@ All notable changes to the You.com Python SDK will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.2] - 2026-12-10
+
+Patch release. No SDK behavior changes; the declared dependency floor now
+installs on Python 3.14.
+
+### Fixed
+
+- **`pydantic` floor is split by Python version** — the SDK declared
+  `pydantic >=2.11.2` while listing Python 3.14 as supported, but `pydantic
+  2.11` pins `pydantic-core` 2.33.1, which ships no cp314 wheels and cannot be
+  built there (PyO3 0.24 refuses 3.14). `pydantic 2.12` is the first release
+  with cp314 wheels, so the requirement is now `pydantic >=2.11.2;
+  python_version < '3.14'` and `pydantic >=2.12; python_version >= '3.14'`.
+  Nothing changes for Python 3.10 through 3.13.
+
+### Changed
+
+- **CI checks the declared floor** — a new `floor-check` job resolves with
+  `--resolution lowest-direct` on Python 3.10 and 3.14 and runs the suite
+  there, so a floor that cannot install on a supported Python fails CI instead
+  of shipping.
+
 ## [3.7.1] - 2026-12-09
 
 Patch release. No SDK behavior changes; the drift check now covers the Extract

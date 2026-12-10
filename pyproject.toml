@@ -1,6 +1,6 @@
 [project]
 name = "youdotcom"
-version = "3.7.1"
+version = "3.7.2"
 description = "The official You.com Python SDK."
 authors = [{ name = "You.com" },]
 readme = "README.md"
@@ -8,7 +8,10 @@ requires-python = ">=3.10"
 dependencies = [
     "httpcore >=1.0.9",
     "httpx >=0.28.1",
-    "pydantic >=2.11.2",
+    # pydantic 2.11 ships no cp314 wheels (pydantic-core 2.33.1 caps at PyO3 3.13),
+    # so the floor is split: 2.12 is the first release that installs on 3.14.
+    "pydantic >=2.11.2; python_version < '3.14'",
+    "pydantic >=2.12; python_version >= '3.14'",
 ]
 license = "MIT"
 license-files = ["LICENSE"]
