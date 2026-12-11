@@ -157,9 +157,14 @@ values raise `ValidationError` locally, mirroring the server's 422.
 #### Knowledge results
 
 `knowledge` is on by default: a plain `you.search(query=...)` sends
-`knowledge="core"` and gets cards backed by licensed data providers —
+`knowledge="core"` and gets licensed-data answers —
 encyclopedias, market-data firms, reference publishers — in their own
-section. Pass `knowledge=None` to skip them.
+section. That legacy string still works and matches `{"mode": "standard"}`.
+Pass `knowledge=None` to skip knowledge results.
+
+Use `{"mode": "standard"}` for prose answers, or `{"mode": "pro"}` to add
+structured `people` and `companies` cards. In pro mode, `knowledge.count`
+controls the rows per list card (1–25, default 10).
 
 ```python
 import os
@@ -167,26 +172,31 @@ from youdotcom import You
 
 with You(api_key_auth=os.getenv("YDC_API_KEY"), timeout_ms=60_000) as you:
     res = you.search(
-        query="what is the capital of France",
-        knowledge="core",
+        query="engineers at Stripe",
+        knowledge={"mode": "pro", "count": 5},
     )
     if res.results:
         for card in res.results.knowledge or []:
             print(card.title)
-            print(card.description)
             print([credit.name for credit in card.attribution])
+            if card.data:
+                for row in card.data.rows:
+                    print(row.name)
+            else:
+                print(card.description)
 ```
 
-`"core"` is the only value the API accepts; anything else raises
-`ValidationError` locally, mirroring the server's `422`. Results are limited
-to those relevant to the query, up to 25, and when none are relevant the API
+A `KnowledgeConfig` model works too. Unknown keys, modes, and out-of-range
+counts raise `ValidationError` locally, mirroring the server's `422`. Results
+are limited to those relevant to the query, up to 25, and when none are relevant the API
 omits the section entirely — so `results.knowledge` is `None` rather than an
 empty list. Iterate with `or []`.
 
-`count` caps the web and news sections, not knowledge. Attribution entries
-are credits rather than citations: each names a provider and carries no URL.
+Top-level `count` caps the web and news sections, not knowledge. Attribution
+entries are credits rather than citations: each names a provider and carries no URL.
 `as_of`, when present, is the `YYYY-MM-DD` date the card's underlying data
-covers.
+covers. Search never returns people's contact values; rows carry flags and
+record IDs for `POST /v1/enrich` instead.
 
 ### Extract
 

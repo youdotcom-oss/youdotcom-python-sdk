@@ -4,13 +4,13 @@ from __future__ import annotations
 from .country import Country
 from .extraction import Extraction, ExtractionTypedDict
 from .freshnessvalue import FreshnessValue, FreshnessValueTypedDict
-from .knowledge import Knowledge
+from .knowledge import Knowledge, KnowledgeConfig, KnowledgeConfigTypedDict
 from .language import Language
 from .livecrawl import LiveCrawl
 from .livecrawlformats import LiveCrawlFormats
 from .safesearch import SafeSearch
 from pydantic import model_serializer
-from typing import List, Optional
+from typing import List, Optional, Union
 from typing_extensions import NotRequired, TypedDict
 from youdotcom.types import BaseModel, UNSET_SENTINEL
 
@@ -33,8 +33,8 @@ class SearchRequestBodyTypedDict(TypedDict):
     r"""The language of the web results that will be returned (BCP 47 format)."""
     safesearch: NotRequired[SafeSearch]
     r"""Configures the safesearch filter for content moderation. This allows you to decide whether to return NSFW content or not."""
-    knowledge: NotRequired[Optional[Knowledge]]
-    r"""Requests knowledge results from licensed data providers. `"core"` is the only value the API accepts; anything else raises `ValidationError` locally, mirroring the server's `422`. Returns up to 25 results, limited to those relevant to the query — `count` caps the web and news sections, not knowledge. On by default on `search()` and `search_async()`; pass `None` to skip knowledge results."""
+    knowledge: NotRequired[Optional[Union[Knowledge, KnowledgeConfigTypedDict]]]
+    r"""Requests knowledge results from licensed data providers. Pass `{"mode": "standard"}` for prose answers or `{"mode": "pro", "count": 10}` to add structured people and company lists; `knowledge.count` is 1–25 and defaults to 10. The legacy `"core"` string still works and matches standard mode. Returns up to 25 cards, limited to those relevant to the query — top-level `count` caps web and news sections, not knowledge. On by default on `search()` and `search_async()`; pass `None` to skip knowledge results."""
     livecrawl: NotRequired[LiveCrawl]
     r"""Deprecated; use `extraction` instead. Indicates which section(s) of search results to livecrawl and return full page content."""
     livecrawl_formats: NotRequired[List[LiveCrawlFormats]]
@@ -95,8 +95,8 @@ class SearchRequestBody(BaseModel):
     safesearch: Optional[SafeSearch] = None
     r"""Configures the safesearch filter for content moderation. This allows you to decide whether to return NSFW content or not."""
 
-    knowledge: Optional[Knowledge] = None
-    r"""Requests knowledge results from licensed data providers. `"core"` is the only value the API accepts; anything else raises `ValidationError` locally, mirroring the server's `422`. Returns up to 25 results, limited to those relevant to the query — `count` caps the web and news sections, not knowledge. On by default on `search()` and `search_async()`; pass `None` to skip knowledge results."""
+    knowledge: Optional[Union[Knowledge, KnowledgeConfig]] = None
+    r"""Requests knowledge results from licensed data providers. Pass `{"mode": "standard"}` for prose answers or `{"mode": "pro", "count": 10}` to add structured people and company lists; `knowledge.count` is 1–25 and defaults to 10. The legacy `"core"` string still works and matches standard mode. Returns up to 25 cards, limited to those relevant to the query — top-level `count` caps web and news sections, not knowledge. On by default on `search()` and `search_async()`; pass `None` to skip knowledge results."""
 
     livecrawl: Optional[LiveCrawl] = None
     r"""Deprecated; use `extraction` instead. Indicates which section(s) of search results to livecrawl and return full page content."""

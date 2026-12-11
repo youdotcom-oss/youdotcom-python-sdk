@@ -31,6 +31,10 @@ from youdotcom.models import (
     ExtractionSource,
     Freshness,
     Knowledge,
+    KnowledgeCompanyRow,
+    KnowledgeConfig,
+    KnowledgeMode,
+    KnowledgePersonRow,
     LiveCrawl,
     LiveCrawlFormats,
     SafeSearch,
@@ -438,6 +442,27 @@ class TestLiveSearchKnowledge:
 
             assert res.results is not None
             assert res.results.knowledge
+
+    def test_knowledge_pro_returns_structured_rows(self, you_client):
+        with you_client as you:
+            res = you.search(
+                query="engineers at Stripe",
+                knowledge=KnowledgeConfig(mode=KnowledgeMode.PRO, count=3),
+            )
+
+        assert res.results is not None
+        structured_cards = [
+            card
+            for card in res.results.knowledge or []
+            if card.type in ("people", "companies") and card.data and card.data.rows
+        ]
+        assert structured_cards, "Expected pro mode to return people or company rows"
+        for card in structured_cards:
+            assert len(card.data.rows) <= 3
+            for row in card.data.rows:
+                assert isinstance(
+                    row, (KnowledgePersonRow, KnowledgeCompanyRow)
+                )
 
     def test_knowledge_result_shape(self, you_client):
         with you_client as you:
