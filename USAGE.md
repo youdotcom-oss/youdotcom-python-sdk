@@ -122,30 +122,40 @@ with You(
 ) as you:
 
     res = you.search(
-        query="what is the capital of France",
-        knowledge="core",
+        query="engineers at Stripe",
+        knowledge={"mode": "pro", "count": 5},
     )
 
     if res.results:
         for card in res.results.knowledge or []:
-            print(card.title, card.description)
+            print(card.title)
             print([credit.name for credit in card.attribution])
+            if card.data:
+                for row in card.data.rows:
+                    print(row.name)
+            else:
+                print(card.description)
 ```
 
-`knowledge="core"` requests knowledge results — cards backed by licensed data
-providers such as encyclopedias, market-data firms, and reference publishers.
-`"core"` is the only value the API accepts; anything else raises
-`ValidationError` locally, mirroring the server's 422.
+Use `knowledge={"mode": "standard"}` for licensed-data answers, or
+`{"mode": "pro"}` to add structured `people` and `companies` cards. In pro
+mode, `knowledge.count` controls the rows per list card (1–25, default 10).
+A `KnowledgeConfig` model or a matching dict works. The legacy
+`knowledge="core"` string still works and matches standard mode. Unknown keys,
+modes, and out-of-range counts raise `ValidationError` locally, mirroring the
+server's 422.
 
 Results are limited to those relevant to the query, up to 25. When none are
 relevant the API omits the section, so `results.knowledge` is `None` rather
-than an empty list — iterate with `or []`. `count` caps the web and news
-sections, not knowledge.
+than an empty list — iterate with `or []`. Top-level `count` caps the web and
+news sections, not knowledge.
 
-Each card carries `type`, `title`, and `attribution`; for `type: answer` — the
-only kind returned today — `description` is present and `as_of` is an optional
-`YYYY-MM-DD` date covering the card's underlying data. `type` is a plain
-string so an unrecognized kind parses rather than raises; ignore a value you
+Each card carries `type`, `title`, and `attribution`. For `type: answer`,
+`description` is present. For `type: people` and `type: companies` in pro mode,
+`data` contains structured rows. `as_of` is an optional `YYYY-MM-DD` date
+covering the card's underlying data. Search never returns people's contact
+values; rows carry flags and record IDs for `POST /v1/enrich` instead. `type`
+is a plain string so an unrecognized kind parses rather than raises; ignore a value you
 do not recognize. Attribution entries are credits rather than citations: each
 names a provider and carries no URL.
 <!-- End SDK Example Usage [knowledge] -->

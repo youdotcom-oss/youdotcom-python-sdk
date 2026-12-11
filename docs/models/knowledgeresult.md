@@ -2,7 +2,7 @@
 
 A single knowledge result. `type` identifies the kind of result and determines which fields it populates. `type`, `title`, and `attribution` are required on every kind.
 
-For `type: answer`, the only kind currently returned, `description` is required and `as_of` is optional.
+For `type: answer`, `description` is required. For `type: people` and `type: companies` in `pro` mode, `data` contains structured rows. `as_of` is optional.
 
 ## Example Usage
 
@@ -11,13 +11,19 @@ import os
 from youdotcom import You
 
 with You(api_key_auth=os.getenv("YDC_API_KEY"), timeout_ms=60_000) as you:
-    res = you.search(query="what is the capital of France", knowledge="core")
+    res = you.search(
+        query="engineers at Stripe", knowledge={"mode": "pro", "count": 5}
+    )
 
     if res.results:
         for card in res.results.knowledge or []:
             print(card.type, card.title)
-            print(card.description)
             print([credit.name for credit in card.attribution])
+            if card.data:
+                for row in card.data.rows:
+                    print(row.name)
+            else:
+                print(card.description)
 ```
 
 Knowledge results arrive in the response rather than being constructed by the
@@ -28,10 +34,11 @@ from a dict matching `KnowledgeResultTypedDict`.
 
 | Field         | Type                                                                   | Required           | Description                                                                                                                                                  | Example                               |
 | ------------- | ---------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| `type`        | *str*                                                                  | :heavy_check_mark: | The kind of knowledge result retrieved. `answer` is the only value currently returned. Ignore a value you do not recognize rather than failing on it, since a new kind may populate a different set of fields. | answer                                |
+| `type`        | *str*                                                                  | :heavy_check_mark: | The kind of knowledge result retrieved: `answer` for prose answers, or `people` and `companies` for structured lists returned in `pro` mode. Ignore a value you do not recognize rather than failing on it, since a new kind may populate a different set of fields. | answer                                |
 | `title`       | *str*                                                                  | :heavy_check_mark: | The title of the knowledge result.                                                                                                                           | Paris is the capital of France        |
 | `attribution` | List[[models.KnowledgeAttribution](../models/knowledgeattribution.md)] | :heavy_check_mark: | Display credit for the data behind the result. These are credits rather than citations: each entry names a provider and carries no URL.                       |                                       |
-| `description` | *Optional[str]*                                                        | :heavy_minus_sign: | Description of the knowledge result, drawn from proprietary licensed data. Required on `type: answer` results.                                                | Paris has been the capital of France… |
+| `description` | *Optional[str]*                                                        | :heavy_minus_sign: | Description of the knowledge result, drawn from proprietary licensed data. Required on `type: answer` results; omitted on `type: people` and `type: companies` results.                                                | Paris has been the capital of France… |
+| `data`        | [Optional[models.KnowledgeListData]](../models/knowledgelistdata.md)        | :heavy_minus_sign: | Structured list payload returned on `type: people` and `type: companies` results in `pro` mode. Omitted on `type: answer` results. |                                       |
 | `as_of`       | *Optional[str]*                                                        | :heavy_minus_sign: | The date the result's underlying data covers, as `YYYY-MM-DD`. Optional, and omitted when the provider reports no date.                                       | 2026-04-26                            |
 
 ## Notes
@@ -49,10 +56,11 @@ if res.results:
         print(card.title)
 ```
 
-### `count` does not cap knowledge
+### Top-level `count` does not cap knowledge
 
-`count` sets the maximum for the web and news sections. Knowledge has its own
-limit of up to 25 results, so `count=1` can still return several knowledge
+Top-level `count` sets the maximum for the web and news sections. Use
+`knowledge.count` to cap rows per people or companies card in pro mode.
+Knowledge has its own limit of up to 25 results, so `count=1` can still return several knowledge
 results.
 
 ### `type` is a plain string

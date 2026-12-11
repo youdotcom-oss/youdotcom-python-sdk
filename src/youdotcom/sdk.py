@@ -51,6 +51,16 @@ def _lower(value: Any) -> Any:
     return value.lower() if isinstance(value, str) else value
 
 
+def _normalize_knowledge(value: Any) -> Any:
+    """Normalize legacy string values and the object form's ``mode``."""
+    if isinstance(value, Mapping):
+        normalized = dict(value)
+        if "mode" in normalized:
+            normalized["mode"] = _lower(normalized["mode"])
+        return normalized
+    return _lower(value)
+
+
 def _lower_each(values: Optional[Iterable[Any]]) -> Optional[List[Any]]:
     """Apply :func:`_lower` to every item of an optional iterable."""
     if values is None:
@@ -67,7 +77,9 @@ def _build_search_request(
     country: Optional[str],
     language: OptionalNullable[str],
     safesearch: Optional[str],
-    knowledge: OptionalNullable[str],
+    knowledge: OptionalNullable[
+        Union[str, models.KnowledgeConfig, Mapping[str, Any]]
+    ],
     livecrawl: Optional[str],
     livecrawl_formats: Optional[Iterable[str]],
     extraction: OptionalNullable[Union[models.Extraction, Mapping[str, Any]]],
@@ -168,7 +180,7 @@ def _build_search_request(
         offset=offset,
         country=_upper(country),
         safesearch=_lower(safesearch),
-        knowledge=_lower(knowledge),
+        knowledge=_normalize_knowledge(knowledge),
         livecrawl=_lower(livecrawl),
         livecrawl_formats=utils.unmarshal(
             _lower_each(livecrawl_formats), Optional[List[models.LiveCrawlFormats]]
@@ -1299,7 +1311,9 @@ class You(BaseSDK):
         country: Optional[str] = None,
         language: OptionalNullable[str] = UNSET,
         safesearch: Optional[str] = None,
-        knowledge: OptionalNullable[str] = UNSET,
+        knowledge: OptionalNullable[
+            Union[str, models.KnowledgeConfig, Mapping[str, Any]]
+        ] = UNSET,
         livecrawl: Optional[str] = None,
         livecrawl_formats: Optional[Iterable[str]] = None,
         extraction: OptionalNullable[Union[models.Extraction, Mapping[str, Any]]] = UNSET,
@@ -1340,12 +1354,16 @@ class You(BaseSDK):
         :param language: BCP 47 language code. Omit the argument to use the API
             default (``"en"``); pass ``None`` to send no language at all.
         :param safesearch: ``"strict"``, ``"moderate"``, or ``"off"``.
-        :param knowledge: ``"core"`` -- requests knowledge results (cards backed
-            by licensed data providers), returned under
-            ``response.results.knowledge`` when relevant. On by default;
-            pass ``None`` to skip them. It is the only value the API accepts;
-            anything else raises :class:`pydantic.ValidationError` locally,
-            mirroring the server's ``422``.
+        :param knowledge: Requests knowledge results under
+            ``response.results.knowledge``. Pass ``{"mode": "standard"}`` for
+            prose answers or ``{"mode": "pro", "count": 10}`` to add structured
+            people and company lists. ``knowledge.count`` is 1-25 and defaults
+            to 10. A :class:`youdotcom.models.KnowledgeConfig` or a matching
+            dict is accepted. The legacy ``"core"`` string still works and
+            matches standard mode. On by default; pass ``None`` to skip them.
+            Unknown keys, modes, and out-of-range counts raise
+            :class:`pydantic.ValidationError` locally, mirroring the server's
+            ``422``.
         :param livecrawl: deprecated. ``"web"``, ``"news"``, or ``"all"``.
             Use ``extraction`` instead. Mutually exclusive with ``extraction``.
         :param livecrawl_formats: deprecated. ``["html"]``, ``["markdown"]``,
@@ -1490,7 +1508,9 @@ class You(BaseSDK):
         country: Optional[str] = None,
         language: OptionalNullable[str] = UNSET,
         safesearch: Optional[str] = None,
-        knowledge: OptionalNullable[str] = UNSET,
+        knowledge: OptionalNullable[
+            Union[str, models.KnowledgeConfig, Mapping[str, Any]]
+        ] = UNSET,
         livecrawl: Optional[str] = None,
         livecrawl_formats: Optional[Iterable[str]] = None,
         extraction: OptionalNullable[Union[models.Extraction, Mapping[str, Any]]] = UNSET,
