@@ -20,6 +20,7 @@ Locks the contract for the Knowledge launch (``POST /v1/search``):
 
 import json
 from contextlib import asynccontextmanager, contextmanager
+from copy import deepcopy
 
 import httpx
 import pytest
@@ -289,6 +290,18 @@ class TestKnowledgeResponse:
         assert row.funding_rounds[0]["stage"] == "Series C"
         assert row.is_enrichable == {"estimated_revenue": True}
         assert row.enrich_company_id == "co_example"
+
+    def test_unknown_response_fields_are_tolerated(self):
+        people = deepcopy(_PEOPLE)
+        people["data"]["future_envelope"] = "ignored"
+        people["data"]["rows"][0]["future_person"] = "ignored"
+        companies = deepcopy(_COMPANIES)
+        companies["data"]["rows"][0]["future_company"] = "ignored"
+
+        cards = _parse({"knowledge": [people, companies]}).results.knowledge
+
+        assert cards[0].data.rows[0].name == "Ada Lovelace"
+        assert cards[1].data.rows[0].name == "Example Corp"
 
     def test_company_card_type_disambiguates_sparse_rows(self):
         card = KnowledgeResult.model_validate(

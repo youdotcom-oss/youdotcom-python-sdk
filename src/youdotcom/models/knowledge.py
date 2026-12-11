@@ -35,18 +35,20 @@ class KnowledgeConfigTypedDict(TypedDict):
     r"""Maximum rows per people or companies card, from 1 to 25. Applies only in `pro` mode; defaults to 10."""
 
 
-class _StrictKnowledgeBase(BaseModel):
+class _KnowledgeBase(BaseModel):
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler):  # type: ignore[no-untyped-def]
+        serialized = handler(self)
+        return {k: v for k, v in serialized.items() if v is not None}
+
+
+class _StrictKnowledgeBase(_KnowledgeBase):
     model_config = ConfigDict(
         populate_by_name=True,
         arbitrary_types_allowed=True,
         protected_namespaces=(),
         extra="forbid",
     )
-
-    @model_serializer(mode="wrap")
-    def _serialize(self, handler):  # type: ignore[no-untyped-def]
-        serialized = handler(self)
-        return {k: v for k, v in serialized.items() if v is not None}
 
 
 class KnowledgeConfig(_StrictKnowledgeBase):
@@ -111,7 +113,7 @@ class KnowledgePersonRowTypedDict(TypedDict):
     r"""Identifier for this person record (`pe_...`). Pass to `POST /v1/enrich` to retrieve available contact values."""
 
 
-class KnowledgePersonRow(_StrictKnowledgeBase):
+class KnowledgePersonRow(_KnowledgeBase):
     r"""A person record in a `type: people` knowledge card."""
 
     name: Optional[str] = None
@@ -225,7 +227,7 @@ class KnowledgeCompanyRowTypedDict(TypedDict):
     r"""Identifier for this company record (`co_...`). Pass to `POST /v1/enrich` to retrieve additional company fields."""
 
 
-class KnowledgeCompanyRow(_StrictKnowledgeBase):
+class KnowledgeCompanyRow(_KnowledgeBase):
     r"""A company record in a `type: companies` knowledge card."""
 
     name: Optional[str] = None
@@ -299,7 +301,7 @@ class KnowledgeListDataTypedDict(TypedDict):
     r"""`true` when the full list contains more records than were returned in `rows`."""
 
 
-class KnowledgeListData(_StrictKnowledgeBase):
+class KnowledgeListData(_KnowledgeBase):
     r"""Structured list payload on `type: people` and `type: companies` cards."""
 
     enrich_list_id: Optional[str] = None
