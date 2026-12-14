@@ -1,6 +1,8 @@
 # Knowledge
 
-Requests knowledge results from licensed data providers, returned under `response.results.knowledge` (omitted when none are relevant).
+Legacy string spelling for standard-mode knowledge results. New integrations
+can use [KnowledgeConfig](../models/knowledgeconfig.md) with `mode: "standard"`
+or `mode: "pro"`.
 
 ## Example Usage
 
@@ -19,6 +21,7 @@ value = Knowledge.CORE
 
 ## Notes
 
-`core` is the only value the API accepts. Passing anything else raises
-`ValidationError` locally rather than reaching the network, mirroring the
-server's `422`.
+`Knowledge.CORE` remains compatible with existing callers and returns the same
+results as `{"mode": "standard"}`. It is still the SDK's injected default.
+Use [KnowledgeMode](../models/knowledgemode.md) and
+[KnowledgeConfig](../models/knowledgeconfig.md) for the object form.

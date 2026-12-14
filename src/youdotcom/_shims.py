@@ -58,7 +58,9 @@ class SearchShim:
         country: Optional[str] = None,
         language: OptionalNullable[str] = UNSET,
         safesearch: Optional[str] = None,
-        knowledge: OptionalNullable[str] = UNSET,
+        knowledge: OptionalNullable[
+            Union[str, models.KnowledgeConfig, Mapping[str, Any]]
+        ] = UNSET,
         livecrawl: Optional[str] = None,
         livecrawl_formats: Optional[Iterable[str]] = None,
         extraction: OptionalNullable[Union[models.Extraction, Mapping[str, Any]]] = UNSET,
@@ -103,7 +105,9 @@ class SearchShim:
         country: Optional[str] = None,
         language: OptionalNullable[str] = UNSET,
         safesearch: Optional[str] = None,
-        knowledge: OptionalNullable[str] = UNSET,
+        knowledge: OptionalNullable[
+            Union[str, models.KnowledgeConfig, Mapping[str, Any]]
+        ] = UNSET,
         livecrawl: Optional[str] = None,
         livecrawl_formats: Optional[Iterable[str]] = None,
         extraction: OptionalNullable[Union[models.Extraction, Mapping[str, Any]]] = UNSET,
@@ -150,7 +154,9 @@ class SearchShim:
         country: Optional[str] = None,
         language: OptionalNullable[str] = UNSET,
         safesearch: Optional[str] = None,
-        knowledge: OptionalNullable[str] = UNSET,
+        knowledge: OptionalNullable[
+            Union[str, models.KnowledgeConfig, Mapping[str, Any]]
+        ] = UNSET,
         livecrawl: Optional[str] = None,
         livecrawl_formats: Optional[Iterable[str]] = None,
         extraction: OptionalNullable[Union[models.Extraction, Mapping[str, Any]]] = UNSET,

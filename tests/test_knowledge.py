@@ -2,14 +2,16 @@
 
 Locks the contract for the Knowledge launch (``POST /v1/search``):
 
-- ``knowledge`` is a new enum-typed request parameter. ``"core"`` is the only
-  value the API accepts; anything else is rejected server-side with ``422``.
-- The parameter is normalized to lowercase like the other enum-typed search
-  parameters. It is on by default: an omitted ``knowledge`` sends
-  ``"core"``, and an explicit ``None`` omits the key.
+- ``knowledge`` accepts ``{"mode": "standard" | "pro", "count": 1-25}``
+  and the legacy ``"core"`` string. Unknown keys and invalid counts or modes
+  raise locally, mirroring the server's ``422``.
+- String values and object modes are normalized to lowercase. The parameter is
+  on by default: an omitted ``knowledge`` sends ``"core"``, and an explicit
+  ``None`` omits the key.
 - ``results.knowledge`` is a list of ``KnowledgeResult``. ``type``, ``title``,
-  and ``attribution`` are always present; ``description`` and ``as_of`` are
-  optional. ``source_description`` inside an attribution entry is optional.
+  and ``attribution`` are always present; ``description``, ``data``, and
+  ``as_of`` are optional. Pro-mode people and company cards carry typed rows
+  under ``data``.
 - The ``results.knowledge`` key is omitted entirely when no knowledge results
   are relevant, so the parsed attribute is ``None`` rather than ``[]``.
 - ``KnowledgeResult.type`` is modeled as a plain string: an unrecognized value
@@ -18,6 +20,7 @@ Locks the contract for the Knowledge launch (``POST /v1/search``):
 
 import json
 from contextlib import asynccontextmanager, contextmanager
+from copy import deepcopy
 
 import httpx
 import pytest
@@ -116,10 +119,9 @@ class TestKnowledgeEnum:
     def test_core_member(self):
         assert Knowledge.CORE.value == "core"
 
-    def test_core_is_the_only_member(self):
-        """``core`` is the only value the published spec defines. Adding a member
-        the API does not accept would let callers send a value that fails with
-        ``422``, so this pins the enum to exactly what is public."""
+    def test_core_is_the_only_legacy_enum_member(self):
+        """Object modes live on ``KnowledgeConfig``; ``Knowledge`` keeps only
+        the legacy string value so existing callers remain compatible."""
         assert [m.value for m in Knowledge] == ["core"]
 
 
@@ -134,6 +136,33 @@ class TestKnowledgeRequest:
 
     def test_knowledge_lowercased(self):
         assert _search_body(knowledge="CORE")["knowledge"] == "core"
+
+    def test_knowledge_pro_object_lands_on_wire(self):
+        assert _search_body(knowledge={"mode": "pro", "count": 3})["knowledge"] == {
+            "mode": "pro",
+            "count": 3,
+        }
+
+    def test_knowledge_config_mode_lowercased(self):
+        assert _search_body(knowledge={"mode": "STANDARD"})["knowledge"] == {
+            "mode": "standard"
+        }
+
+    def test_knowledge_accepts_config_instance(self):
+        config = models.KnowledgeConfig(mode=models.KnowledgeMode.PRO, count=3)
+        assert _search_body(knowledge=config)["knowledge"] == {
+            "mode": "pro",
+            "count": 3,
+        }
+
+    @pytest.mark.parametrize("count", [0, 26])
+    def test_knowledge_count_outside_bounds_raises_locally(self, count):
+        with pytest.raises(ValidationError):
+            _search_body(knowledge={"mode": "pro", "count": count})
+
+    def test_knowledge_config_rejects_unknown_keys(self):
+        with pytest.raises(ValidationError):
+            _search_body(knowledge={"mode": "standard", "unknown": True})
 
     def test_knowledge_accepts_enum_instance(self):
         assert _search_body(knowledge=Knowledge.CORE)["knowledge"] == "core"
@@ -165,6 +194,59 @@ class TestKnowledgeRequest:
             _search_body(knowledge="not-a-real-value")
 
 
+_PEOPLE = {
+    "type": "people",
+    "title": "Engineers at Example Corp",
+    "attribution": [{"name": "Licensed people data"}],
+    "data": {
+        "enrich_list_id": "pl_example",
+        "rows": [
+            {
+                "name": "Ada Lovelace",
+                "title": "Engineer",
+                "employer": "Example Corp",
+                "experience": [
+                    {"employer": "Example Corp", "title": "Engineer", "is_current": True}
+                ],
+                "is_enrichable": {"work_email": True},
+                "enrich_person_id": "pe_example",
+            }
+        ],
+        "total_rows": 1,
+        "truncated": False,
+    },
+}
+
+
+_COMPANIES = {
+    "type": "companies",
+    "title": "Cloud infrastructure companies",
+    "attribution": [{"name": "Licensed company data"}],
+    "data": {
+        "enrich_list_id": "cl_example",
+        "rows": [
+            {
+                "name": "Example Corp",
+                "industry": "Software development",
+                "headcount": "250",
+                "funding_rounds": [
+                    {
+                        "date": "2026-01-01",
+                        "stage": "Series C",
+                        "amount": 85000000.0,
+                        "currency": "usd",
+                    }
+                ],
+                "is_enrichable": {"estimated_revenue": True},
+                "enrich_company_id": "co_example",
+            }
+        ],
+        "total_rows": 1,
+        "truncated": False,
+    },
+}
+
+
 # ---------------------------------------------------------------------------
 # Response parsing
 # ---------------------------------------------------------------------------
@@ -182,11 +264,62 @@ class TestKnowledgeResponse:
         assert kr.attribution[0].name == "Encyclopedia Britannica"
         assert kr.attribution[0].source_description == "General knowledge"
 
+    def test_parses_pro_people_data(self):
+        card = _parse({"knowledge": [_PEOPLE]}).results.knowledge[0]
+        assert card.type == "people"
+        assert card.data is not None
+        assert card.data.enrich_list_id == "pl_example"
+        assert card.data.total_rows == 1
+        assert card.data.truncated is False
+        row = card.data.rows[0]
+        assert isinstance(row, models.KnowledgePersonRow)
+        assert row.name == "Ada Lovelace"
+        assert row.employer == "Example Corp"
+        assert row.experience[0]["is_current"] is True
+        assert row.is_enrichable == {"work_email": True}
+        assert row.enrich_person_id == "pe_example"
+
+    def test_parses_pro_company_data(self):
+        card = _parse({"knowledge": [_COMPANIES]}).results.knowledge[0]
+        assert card.type == "companies"
+        assert card.data is not None
+        row = card.data.rows[0]
+        assert isinstance(row, models.KnowledgeCompanyRow)
+        assert row.name == "Example Corp"
+        assert row.headcount == "250"
+        assert row.funding_rounds[0]["stage"] == "Series C"
+        assert row.is_enrichable == {"estimated_revenue": True}
+        assert row.enrich_company_id == "co_example"
+
+    def test_unknown_response_fields_are_tolerated(self):
+        people = deepcopy(_PEOPLE)
+        people["data"]["future_envelope"] = "ignored"
+        people["data"]["rows"][0]["future_person"] = "ignored"
+        companies = deepcopy(_COMPANIES)
+        companies["data"]["rows"][0]["future_company"] = "ignored"
+
+        cards = _parse({"knowledge": [people, companies]}).results.knowledge
+
+        assert cards[0].data.rows[0].name == "Ada Lovelace"
+        assert cards[1].data.rows[0].name == "Example Corp"
+
+    def test_company_card_type_disambiguates_sparse_rows(self):
+        card = KnowledgeResult.model_validate(
+            {
+                "type": "companies",
+                "title": "Example Corp",
+                "attribution": [{"name": "Licensed company data"}],
+                "data": {"rows": [{"name": "Example Corp"}]},
+            }
+        )
+        assert isinstance(card.data.rows[0], models.KnowledgeCompanyRow)
+
     def test_optional_fields_default_to_none(self):
         kr = KnowledgeResult.model_validate(
             {"type": "answer", "title": "t", "attribution": [{"name": "n"}]}
         )
         assert kr.description is None
+        assert kr.data is None
         assert kr.as_of is None
         assert kr.attribution[0].source_description is None
 

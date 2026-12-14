@@ -133,7 +133,9 @@ ENUM_CHECKS = [
     ("web-search", "Country", "youdotcom.models", "Country"),
     ("answer", "Country", "youdotcom.models", "Country"),
     ("research", "Country", "youdotcom.models", "Country"),
-    ("web-search", "Knowledge", "youdotcom.models", "Knowledge"),
+    # The legacy Knowledge.CORE string remains supported separately. Object
+    # modes are checked against KnowledgeMode.
+    ("web-search", "KnowledgeMode", "youdotcom.models", "KnowledgeMode"),
 ]
 
 # SDK-internal parameters that aren't API params (excluded from drift comparison).

@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -989,7 +989,7 @@ wheels = [
 
 [[package]]
 name = "youdotcom"
-version = "3.7.2"
+version = "3.8.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpcore" },

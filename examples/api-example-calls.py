@@ -447,9 +447,10 @@ def search_request_with_boost():
 
 def search_request_with_knowledge():
     """
-    Search API: use `knowledge="core"` to add knowledge cards backed by
-    licensed data providers (encyclopedias, market-data firms, reference
-    publishers). They arrive in their own `results.knowledge` section.
+    Search API: use `knowledge={"mode": "standard"}` to add knowledge cards
+    backed by licensed data providers (encyclopedias, market-data firms,
+    reference publishers). They arrive in their own `results.knowledge`
+    section. Use `mode="pro"` for structured people and company lists.
 
     The section is omitted entirely when nothing relevant is found, so
     `results.knowledge` is `None` rather than an empty list. `count` caps the
@@ -461,7 +462,7 @@ def search_request_with_knowledge():
 
     results = you.search(
         query="what is the capital of France",
-        knowledge="core",
+        knowledge={"mode": "standard"},
     )
 
     print("Knowledge results:")

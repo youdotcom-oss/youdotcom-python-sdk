@@ -5,6 +5,32 @@ All notable changes to the You.com Python SDK will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0] - 2026-12-11
+
+Minor release. Adds the current Knowledge request and response shapes. Purely
+additive; the legacy `knowledge="core"` string and the SDK default are unchanged.
+
+### Added
+
+- **Knowledge modes** — `knowledge` now accepts `KnowledgeConfig` or a matching
+  dict with `mode: "standard" | "pro"` and an optional `count` from 1 to 25.
+  Standard mode returns licensed-data answers. Pro mode can also return
+  structured `people` and `companies` cards. Unknown keys, modes, and
+  out-of-range counts raise `ValidationError` locally, mirroring the API's 422.
+- **Structured Knowledge results** — `KnowledgeResult.data` contains
+  `KnowledgeListData`, with typed `KnowledgePersonRow` and `KnowledgeCompanyRow`
+  records, list IDs, totals, and truncation metadata. Search never returns
+  people's contact values; rows carry only the flags and record IDs used by
+  `POST /v1/enrich`.
+- **New public models** — `KnowledgeMode`, `KnowledgeConfig`,
+  `KnowledgeListData`, `KnowledgePersonRow`, and `KnowledgeCompanyRow`, plus
+  their TypedDict counterparts, are exported from `youdotcom.models`.
+
+### Changed
+
+- The drift checker maps the published `KnowledgeMode` enum to the matching SDK
+  enum. The legacy `Knowledge.CORE` string remains supported separately.
+
 ## [3.7.2] - 2026-12-10
 
 Patch release. No SDK behavior changes; the declared dependency floor now
